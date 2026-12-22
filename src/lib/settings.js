@@ -1,18 +1,18 @@
 // Default settings + Bluetooth printer presets.
 
 export const DEFAULT_SETTINGS = {
-  scheduleStart: '08:00',
+  scheduleStart: '07:15',
   scheduleEnd: '17:00',
   graceMinutes: '5',
   graceOutMinutes: '5',
   shiftStartTime: '06:00',
-  halfDayThresholdHours: '5',
+  halfDayThresholdHours: '1',
   // Half-day rules (out-time based) — see stats.js
   halfDayEndTime: '12:00',     // ½-day entitlement: OT target when leaving on a half day
-  halfDayLeaveLimit: '13:00', // leave before this time → the day is a ½ day
+  halfDayLeaveLimit: '15:00', // leave before this time → the day is a ½ day
   otMinus: true,               // leaving early produces negative OT (minus OT)
   otLateCompensation: true,    // late minutes subtract from OT, net & signed: OT 40 − late 15 = 25
-  includeSaturday: false,
+  includeSaturday: true,
   printFontSize: 'normal',
   // Sheet column mapping
   sheetIndex: '4',
