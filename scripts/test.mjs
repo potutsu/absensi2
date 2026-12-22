@@ -1,0 +1,275 @@
+// Node-based tests for the refactored lib modules (no React needed).
+// Run: node scripts/test.mjs
+import { readFileSync } from 'node:fs'
+
+const path = (f) => new URL(`../src/lib/${f}`, import.meta.url)
+
+// ——— load modules with import interception ———
+const modules = {}
+for (const f of ['time.js', 'settings.js', 'stats.js', 'escpos.js', 'parse.js']) {
+  modules[f] = await import(path(f))
+}
+const { timeToMins, minsToDisplay, formatAttendance, formatDate, parseLocalDate } = modules['time.js']
+const { DEFAULT_SETTINGS } = modules['settings.js']
+const { calcStats } = modules['stats.js']
+const { buildEscPos, buildPreviewText, buildRekapEscPos, buildRekapText, buildSeparator } = modules['escpos.js']
+const { parsePaste, detectFormat, tsvTo2D, parseBlocks, parseRaw } = modules['parse.js']
+
+let pass = 0, fail = 0
+const t = (name, cond, extra = '') => {
+  if (cond) { pass++; console.log(`  ✓ ${name}`) }
+  else { fail++; console.log(`  ✗ ${name} ${extra}`) }
+}
+const eq = (name, got, want) => t(name, JSON.stringify(got) === JSON.stringify(want), `→ got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`)
+
+console.log('── time.js ──')
+eq('timeToMins 07:42', timeToMins('07:42'), 462)
+eq('timeToMins 07:42:15 (HH:MM:SS)', timeToMins('07:42:15'), 462)
+eq('timeToMins empty', timeToMins(''), null)
+eq('minsToDisplay 462', minsToDisplay(462), '7j 42m')
+eq('minsToDisplay 0', minsToDisplay(0), '0')
+eq('formatAttendance 2.5', formatAttendance(2.5), '2.5')
+eq('formatAttendance 3', formatAttendance(3), '3')
+eq('parseLocalDate local not UTC', parseLocalDate('2026-03-09').getDate(), 9)
+t('parseLocalDate rejects garbage', parseLocalDate('nope') === null)
+eq('formatDate', formatDate(new Date(2026, 2, 9)), '09/03')
+
+console.log('── parse.js: tsvTo2D ──')
+const rawTSV = `No\tName\tDateTime\n1\tBudi\t2026/03/09 07:42:00\n2\tBudi\t2026/03/09 17:15:00`
+eq('tab split', tsvTo2D(rawTSV)[1], ['1', 'Budi', '2026/03/09 07:42:00'])
+const rawSP = `No  Name  DateTime
+1   Budi  2026/03/09 07:42:00
+2   Budi  2026/03/09 17:15:00`
+eq('multi-space split + date/time rejoin', tsvTo2D(rawSP)[1], ['1', 'Budi', '2026/03/09 07:42:00'])
+
+console.log('── parse.js: detectFormat ──')
+eq('raw via datetime', detectFormat(tsvTo2D(rawTSV)), 'raw')
+const blockText = `Period 2026/03/09 ~ 2026/03/15
+Dept.\t\tName\t\tID\t\t\t
+\t\tBudi Santoso\t\t123\t\t\t\t\t\t\t
+01 Mo\t\t07:42\t\t\t17:15\t\t\t\t\t\t\t
+02 Tu\t\t07:50\t\t\t17:30\t\t\t\t\t\t\t
+03 We\t\t08:01\t\t\t17:00\t\t\t\t\t\t\t`
+eq('block via day cells (period header is not punch evidence)', detectFormat(tsvTo2D(blockText)), 'block')
+
+console.log('── parse.js: parseRaw ──')
+const rawPunches = `No\tDevId\tUserId\tUName\tVerify\tDateTime
+1\t1\t1\tBudi Santoso\t1\t2026/03/09 07:42:00
+2\t1\t1\tBudi Santoso\t1\t2026/03/09 12:05:00
+3\t1\t1\tBudi Santoso\t1\t2026/03/09 17:15:00
+4\t1\t2\tSiti Nurhaliza\t1\t2026/03/09 07:55:00
+5\t1\t2\tSiti Nurhaliza\t1\t2026/03/09 17:00:00`
+{
+  const emps = parseRaw(tsvTo2D(rawPunches))
+  eq('two employees', emps.length, 2)
+  eq('name survives', emps[0].name, 'Budi Santoso')
+  eq('masuk = first punch', emps[0].days[0].masuk, '07:42')
+  eq('pulang = last punch', emps[0].days[0].pulang, '17:15')
+  eq('middle punch captured', emps[0].days[0].middlePunches, ['12:05'])
+  eq('local date (not UTC-shifted)', emps[0].days[0].date.getDate(), 9)
+  eq('period built', emps[0].period.includes('~'), true)
+}
+
+console.log('── parse.js: parseBlocks (settings-driven) ──')
+{
+  // Build a fake block sheet mirroring the machine export layout.
+  // Default settings: nameRow=2, nameOffset=9, idRow=3, dataStartRow=11,
+  // blockWidth=15, punch offsets 1/3/6/8/10/12.
+  const data = []
+  for (let i = 0; i < 30; i++) data.push([])
+  data[0] = ['Period: 2026/03/09 ~ 2026/03/15']
+  data[2][0] = 'Dept.'; data[2][9] = 'Budi Santoso'; data[2][24] = 'Siti Nurhaliza'
+  data[3][9] = '123'; data[3][24] = '456'
+  data[11][0] = '01 Mo'; data[11][1] = '07:42'; data[11][8] = '17:15'
+  data[11][15] = '01 Mo'; data[11][16] = '07:55'; data[11][23] = '17:00'
+  data[12][0] = '02 Tu'; data[12][1] = 'Absence'; data[12][8] = ''
+  data[12][15] = '02 Tu'; data[12][16] = '07:50'; data[12][23] = '17:30'
+  data[13][0] = '03 We'
+  const emps = parseBlocks(data, DEFAULT_SETTINGS)
+  eq('two blocks found', emps.length, 2)
+  eq('name read', emps[0].name, 'Budi Santoso')
+  eq('id read', emps[0].id, '123')
+  eq('day 1 masuk', emps[0].days[0].masuk, '07:42')
+  eq('day 1 pulang', emps[0].days[0].pulang, '17:15')
+  eq('absence day flagged', emps[0].days[1].isAbsent, true)
+  eq('no-punch day flagged absent', emps[0].days[2].isAbsent, true)
+  eq('three day rows kept', emps[0].days.length, 3)
+  eq('date from period start', formatDate(emps[0].days[0].date), '09/03')
+}
+
+console.log('── parse.js: many blocks (no silent cap) ──')
+{
+  const data = []
+  for (let i = 0; i < 30; i++) data.push([])
+  data[0] = ['Period: 2026/03/09 ~ 2026/03/15']
+  for (let e = 0; e < 130; e++) {
+    data[2][e * 15 + 9] = `Employee ${e + 1}`
+    data[3][e * 15 + 9] = String(100 + e)
+    data[11][e * 15] = '01 Mo'
+    data[11][e * 15 + 1] = '07:42'
+    data[11][e * 15 + 13] = '17:15'
+  }
+  const emps = parseBlocks(data, DEFAULT_SETTINGS)
+  eq('all 130 employees parsed (was capped at 100)', emps.length, 130)
+}
+
+console.log('── stats.js ──')
+{
+  const emp = {
+    name: 'Budi', id: '1', period: 'p', startDate: new Date(2026, 2, 9),
+    days: [
+      { dayNum: 9,  dayOfWeek: 'Mo', date: new Date(2026, 2, 9),  masuk: '08:06', pulang: '17:00', middlePunches: [], isAbsent: false },
+      { dayNum: 10, dayOfWeek: 'Tu', date: new Date(2026, 2, 10), masuk: '08:00', pulang: '17:30', middlePunches: [], isAbsent: false },
+      { dayNum: 11, dayOfWeek: 'We', date: new Date(2026, 2, 11), masuk: '12:00', pulang: '15:00', middlePunches: [], isAbsent: false },
+      { dayNum: 12, dayOfWeek: 'Th', date: new Date(2026, 2, 12), masuk: '08:00', pulang: '17:00', middlePunches: [], isAbsent: false },
+      { dayNum: 13, dayOfWeek: 'Fr', date: new Date(2026, 2, 13), masuk: '05:50', pulang: '',       middlePunches: [], isAbsent: false }, // overnight OT punch, no clock-out
+    ],
+  }
+  const s = calcStats(emp, DEFAULT_SETTINGS)
+  eq('late day1: 1m past 08:05', s.dailyData[0].lateMinutes, 1)
+  eq('ot day2: 25m past 17:05', s.dailyData[1].otMinutes, 25)
+  eq('half day: 3h worked → 0.5', s.dailyData[2].attendance, 0.5)
+  eq('half-day 12:00 start is 235m late', s.dailyData[2].lateMinutes, 235)
+  eq('full day attendance 1', s.dailyData[3].attendance, 1)
+  // Fr (07:42 in, no out after carryover): clock-in-only now counts 0.5
+  eq('clock-in-only day → 0.5', s.dailyData[4].attendance, 0.5)
+  eq('present total', s.totalPresent, 4)      // 1 + 1 + 0.5 + 1 + 0.5
+  eq('absent total', s.totalAbsent, 0)
+  eq('late total', s.totalLate, 236)           // 1 + 235
+  eq('OT total', s.totalOT, 25)
+  // overnight carryover: 05:50 is Fr's ONLY punch, so it stays on Fr as a
+  // clock-in (→ 0.5) instead of being wiped; Th already has a pulang
+  eq('lone early punch kept as Fr clock-in', s.dailyData[4].firstIn, '05:50')
+  eq('carryover: Th keeps its own pulang', s.dailyData[3].lastOut, '17:00')
+}
+
+console.log('── stats.js: clock-in only (no clock-out) ──')
+{
+  const emp = {
+    name: 'Y', id: '', period: 'p', startDate: null,
+    days: [
+      // classic half-day employee: clocks in, never clocks out
+      { dayNum: 9,  dayOfWeek: 'Mo', date: new Date(2026, 2, 9),  masuk: '08:00', pulang: '',       middlePunches: [], isAbsent: false },
+      // full day for contrast
+      { dayNum: 10, dayOfWeek: 'Tu', date: new Date(2026, 2, 10), masuk: '08:00', pulang: '17:00', middlePunches: [], isAbsent: false },
+      // clock-out only (rare, e.g. forgot clock-in in the morning)
+      { dayNum: 11, dayOfWeek: 'We', date: new Date(2026, 2, 11), masuk: '',      pulang: '17:00', middlePunches: [], isAbsent: false },
+    ],
+  }
+  const s = calcStats(emp, DEFAULT_SETTINGS)
+  eq('clock-in only → 0.5', s.dailyData[0].attendance, 0.5)
+  eq('clock-in only: no OT', s.dailyData[0].otMinutes, 0)
+  eq('clock-in only: late still counted', s.dailyData[0].lateMinutes, 0)
+  eq('clock-out only → not present (unchanged rule)', s.dailyData[2].attendance, 0)
+  eq('present total with lone clock-ins', s.totalPresent, 1.5)
+}
+
+console.log('── stats.js: midnight clock-out ──')
+{
+  const emp = {
+    name: 'X', id: '', period: 'p', startDate: null,
+    days: [{ dayNum: 9, dayOfWeek: 'Mo', date: new Date(2026, 2, 9), masuk: '08:00', pulang: '01:30', middlePunches: [], isAbsent: false }],
+  }
+  const s = calcStats(emp, DEFAULT_SETTINGS)
+  // 01:30 next morning → 90+1440-480... worked = (60+1440) - 480 = 1020 min; OT = 1530-1025 = 505
+  eq('pulang after midnight adds 1440', s.dailyData[0].otMinutes, 505)
+}
+
+console.log('── escpos.js ──')
+{
+  const emp = {
+    name: 'Budi Santoso', id: '123', period: '2026/03/09 ~ 2026/03/15',
+    startDate: new Date(2026, 2, 9),
+    days: [
+      { dayNum: 9, dayOfWeek: 'Mo', date: new Date(2026, 2, 9), masuk: '08:06', pulang: '17:00', middlePunches: [], isAbsent: false },
+      { dayNum: 10, dayOfWeek: 'Tu', date: new Date(2026, 2, 10), masuk: '', pulang: '', middlePunches: [], isAbsent: true },
+    ],
+  }
+  const s = calcStats(emp, DEFAULT_SETTINGS)
+  const bytes = buildEscPos(emp, s, DEFAULT_SETTINGS)
+  t('ESC/POS bytes produced', bytes instanceof Uint8Array && bytes.length > 100)
+  const dec = Array.from(bytes)
+  t('init sequence present', dec.slice(0, 3).join() === '27,64'.concat('') || dec[0] === 27 && dec[1] === 64)
+  const text = String.fromCharCode(...bytes.filter(b => b >= 32 && b < 127))
+  t('name in receipt', text.includes('BUDI SANTOSO'))
+  t('period in receipt', text.includes('Periode'))
+  t('Hadir line', text.includes('Hadir'))
+
+  // Column alignment: normal row and absent row must both be ≤ 32 chars
+  const preview = buildPreviewText(emp, s)
+  const lines = preview.split('\n')
+  t('preview lines aligned', lines.every(l => l.length <= 32), `max line len = ${Math.max(...lines.map(l => l.length))}`)
+  const absentRow = lines.find(l => l.includes('10/03'))
+  // Same column widths as normal rows: TGL + IN(6) + OUT(6) + LATE(6) + OT
+  eq('absent row uses same column widths', absentRow, '10/03 -     -     0     0')
+}
+
+console.log('── storage round-trip (reload crash scenario) ──')
+{
+  // Simulate: employees saved to localStorage via JSON.stringify →
+  // reload parses them; reviveEmployees must turn strings back into Dates.
+  const emp = {
+    name: 'Budi', id: '123', period: 'p',
+    startDate: new Date(2026, 2, 9),
+    days: [{ dayNum: 9, dayOfWeek: 'Mo', date: new Date(2026, 2, 9), masuk: '08:00', pulang: '17:00', middlePunches: [], isAbsent: false }],
+  }
+  const stored = JSON.parse(JSON.stringify([emp])) // what localStorage keeps
+  const revived = reviveMock(stored)
+  const d = revived[0].days[0].date
+  t('date revived to Date object', d instanceof Date && !isNaN(d.getTime()))
+  eq('revived date is correct day', d.getDate(), 9)
+  t('formatDate works on revived date (old crash point)', formatDate(d) === '09/03')
+
+  // And stats recomputes without throwing
+  const s = calcStats(revived[0], DEFAULT_SETTINGS)
+  eq('stats after revival', s.totalPresent, 1)
+
+  function reviveMock(list) {
+    // mirror of storage.js reviveEmployees for the no-DOM test
+    return list.map(e2 => ({
+      ...e2,
+      startDate: typeof e2.startDate === 'string' ? parseLocalDate(e2.startDate.slice(0, 10)) : e2.startDate,
+      days: (e2.days || []).map(d2 => ({ ...d2, date: typeof d2.date === 'string' ? parseLocalDate(d2.date.slice(0, 10)) : d2.date })),
+    }))
+  }
+}
+
+console.log('── escpos.js: rekap (summary of all employees) ──')
+{
+  const mkDays = (spec) => spec.map(([dow, masuk, pulang], i) => ({
+    dayNum: 9 + i, dayOfWeek: dow, date: new Date(2026, 2, 9 + i),
+    masuk, pulang, middlePunches: [], isAbsent: !masuk && !pulang,
+  }))
+  const employees = [
+    { name: 'Budi Santoso', id: '1', period: '2026/03/09 ~ 2026/03/15', startDate: new Date(2026, 2, 9),
+      days: mkDays([['Mo', '08:06', '17:00'], ['Tu', '08:00', '17:30'], ['We', '08:00', '']]) },
+    { name: 'Siti Nurhaliza', id: '2', period: '2026/03/09 ~ 2026/03/15', startDate: new Date(2026, 2, 9),
+      days: mkDays([['Mo', '08:06', '17:00'], ['Tu', '', ''], ['We', '07:55', '17:00']]) },
+    { name: 'Rr. Adriana Kusumawati-Putra', id: '3', period: '2026/03/09 ~ 2026/03/15', startDate: new Date(2026, 2, 9),
+      days: mkDays([['Mo', '08:00', '17:00']]) },
+  ]
+  // Budi: 1 + 1 + 0.5(clock-in only) = 2.5; Siti: 1 + 0 + 1 = 2; Adriana: 1
+  const text = buildRekapText(employees, DEFAULT_SETTINGS)
+  const lines = text.split('\n')
+  t('rekap lines ≤ 32 chars', lines.every(l => l.length <= 32), `max = ${Math.max(...lines.map(l => l.length))}`)
+  t('rekap has header', text.includes('REKAP ABSENSI'))
+  t('rekap has period', text.includes('Periode'))
+  t('rekap totals present', text.includes('Total hadir : 5.5'))
+  t('rekap shows clock-in-only half day (Budi 2.5)', lines.some(l => l.startsWith('Budi Santo') && l.includes('2.5')))
+  t('rekap long name truncated with ellipsis', lines.some(l => l.startsWith('Rr. Adrian…')))
+
+  const bytes = buildRekapEscPos(employees, DEFAULT_SETTINGS)
+  t('rekap ESC/POS bytes produced', bytes instanceof Uint8Array && bytes.length > 100)
+  const dec = Array.from(bytes)
+  t('rekap ESC/POS init', dec[0] === 27 && dec[1] === 64)
+  const asText = String.fromCharCode(...bytes.filter(b => b >= 32 && b < 127))
+  t('rekap ESC/POS contains employee row', asText.includes('Budi Santo'))
+  t('rekap ESC/POS contains totals', asText.includes('Total hadir'))
+
+  // Separator between batch receipts
+  const sep = buildSeparator()
+  t('separator is feed+cut bytes', sep instanceof Uint8Array && sep.length === 6 && sep[0] === 27 && sep[3] === 29)
+}
+
+console.log(`\n${pass} passed, ${fail} failed`)
+process.exit(fail ? 1 : 0)
