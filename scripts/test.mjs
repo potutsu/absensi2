@@ -136,7 +136,13 @@ console.log('── stats.js ──')
   eq('present total', s.totalPresent, 4)      // 1 + 1 + 0.5 + 1 + 0.5
   eq('absent total', s.totalAbsent, 0)
   eq('late total', s.totalLate, 236)           // 1 + 235
-  eq('OT total (new ½-day OT: d3 = 15:00−12:00)', s.totalOT, 205) // 25 + 180
+  // OT with kompensasi ON (default since v1.5): late subtracts from OT.
+  // d1: OT −5 grace-clamped? d1 17:00 out → 0, late 1 → 0−1 = −1;
+  // d2: 25, no late; d3 ½-day OT 180 − late 235 = −55; d4: 0; d5: 0
+  eq('OT total (kompensasi: d1 −1, d2 25, d3 180−235)', s.totalOT, -31)
+  // Same week with kompensasi OFF → the pure OT numbers (v1.4 behavior)
+  const sNoComp = calcStats(emp, { ...DEFAULT_SETTINGS, otLateCompensation: false })
+  eq('OT total kompensasi off (25 + 180)', sNoComp.totalOT, 205)
   // overnight carryover: 05:50 is Fr's ONLY punch, so it stays on Fr as a
   // clock-in (→ 0.5) instead of being wiped; Th already has a pulang
   eq('lone early punch kept as Fr clock-in', s.dailyData[4].firstIn, '05:50')
@@ -305,11 +311,54 @@ console.log('── stats.js: LINA week (out-based half-day + minus OT) ──')
   const sOff = calcStats(emp, { ...DEFAULT_SETTINGS, otMinus: false })
   eq('otMinus off: 15/12 OT clipped to 0', sOff.dailyData[1].otMinutes, 0)
   eq('otMinus off: total 211', sOff.totalOT, 211)                 // 100+78+33
+}
 
-  // kompensasi ON → late minutes subtract from OT
-  const sComp = calcStats(emp, { ...DEFAULT_SETTINGS, otLateCompensation: true })
-  // no late in LINA's week (all clock-ins before 08:05), so totals unchanged
-  eq('kompensasi with 0 late: total unchanged', sComp.totalOT, 205)
+console.log('── stats.js: kompensasi (late subtracts from OT, net & signed) ──')
+{
+  // User's exact scenario: late after 07:30, clock in 07:45 (late 15m),
+  // clock out with 40m OT → net OT 25m (40 − 15).
+  const S = {
+    ...DEFAULT_SETTINGS,
+    scheduleStart: '07:30', scheduleEnd: '17:00',
+    graceMinutes: '0', graceOutMinutes: '0',
+  }
+  const emp = {
+    name: 'A', id: '', period: 'p', startDate: new Date(2026, 11, 14),
+    days: [
+      { dayNum: 14, dayOfWeek: 'Mo', date: new Date(2026, 11, 14), masuk: '07:45', pulang: '17:40', middlePunches: [], isAbsent: false },
+    ],
+  }
+  const s = calcStats(emp, S)
+  eq('kompensasi: late 15m', s.dailyData[0].lateMinutes, 15)
+  eq('kompensasi: net OT = 25m (40 − 15)', s.dailyData[0].otMinutes, 25)
+  eq('kompensasi default ON (setting)', DEFAULT_SETTINGS.otLateCompensation === true, true)
+  // gross OT (toggle off) is 40 — proves the 25 comes from the subtraction
+  const sGross = calcStats(emp, { ...S, otLateCompensation: false })
+  eq('kompensasi: gross OT 40m', sGross.dailyData[0].otMinutes, 40)
+
+  // late > OT → the day goes negative (they owe time)
+  const emp2 = {
+    name: 'B', id: '', period: 'p', startDate: new Date(2026, 11, 14),
+    days: [
+      { dayNum: 14, dayOfWeek: 'Mo', date: new Date(2026, 11, 14), masuk: '08:30', pulang: '17:10', middlePunches: [], isAbsent: false },
+    ],
+  }
+  const s2 = calcStats(emp2, S)
+  eq('late 60m', s2.dailyData[0].lateMinutes, 60)
+  eq('late>OT → net OT −50m (10 − 60)', s2.dailyData[0].otMinutes, -50)
+  const s2g = calcStats(emp2, { ...S, otLateCompensation: false })
+  eq('gross OT 10m', s2g.dailyData[0].otMinutes, 10)
+
+  // toggle OFF → OT untouched by late
+  const s3 = calcStats(emp2, { ...S, otLateCompensation: false })
+  eq('kompensasi off: OT stays 10m', s3.dailyData[0].otMinutes, 10)
+
+  // LINA week unchanged (no late minutes there)
+  // (covered above: total 205)
+  eq('kompensasi with 0 late: total unchanged', calcStats(
+    { name: 'L', id: '', period: 'p', startDate: new Date(2026, 11, 14), days: [
+      { dayNum: 14, dayOfWeek: 'Mo', date: new Date(2026, 11, 14), masuk: '07:13', pulang: '18:45', middlePunches: [], isAbsent: false },
+    ] }, DEFAULT_SETTINGS).totalOT, 100)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

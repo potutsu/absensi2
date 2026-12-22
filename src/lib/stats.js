@@ -136,8 +136,9 @@ export function calcStats(employee, s) {
       ot = Math.max(0, ot - graceOut)
     }
     if (!otMinusOn && ot < 0) ot = 0
-    // Kompensasi: late minutes offset OT (net) — optional, off by default.
-    if (compOn && ot > 0 && late > 0) ot = Math.max(0, ot - late)
+    // Kompensasi: late minutes offset OT NET & SIGNED — OT 40 − late 15 = 25;
+    // late > OT → the day goes negative (they owe time), same as minus OT.
+    if (compOn && late > 0) ot -= late
 
     totalLate += late
     totalOT   += ot

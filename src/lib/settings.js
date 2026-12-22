@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS = {
   halfDayEndTime: '12:00',     // ½-day entitlement: OT target when leaving on a half day
   halfDayLeaveLimit: '13:00', // leave before this time → the day is a ½ day
   otMinus: true,               // leaving early produces negative OT (minus OT)
-  otLateCompensation: false,   // late minutes subtract from OT (kompensasi)
+  otLateCompensation: true,    // late minutes subtract from OT, net & signed: OT 40 − late 15 = 25
   includeSaturday: false,
   printFontSize: 'normal',
   // Sheet column mapping

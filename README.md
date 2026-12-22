@@ -10,6 +10,8 @@ Cetak rekap absensi karyawan ke printer thermal Bluetooth 58mm langsung dari bro
   - 📷 **Foto** — OCR screenshot/foto tabel (Tesseract.js), hasil bisa diedit sebelum diproses
 - **Rekap per karyawan:** hadir (½ hari), absen, total terlambat, total lembur (OT), dengan toleransi masuk/keluar dan batas shift yang bisa diatur
 - **½ hari otomatis:** clock-in tanpa clock-out tetap dihitung 0,5 hari — karyawan setengah hari yang tidak clock-out tidak hilang dari rekap
+- **½ hari berbasis jam pulang:** pulang sebelum "Batas Pulang ½ Hari" (default 13:00) → hari itu ½, dan OT diukur terhadap "Jam Selesai ½ Hari" (default 12:00)
+- **Minus OT & kompensasi:** pulang lebih awal → OT negatif (mis. 11:54 → −6m); terlambat memotong OT hari itu, net & signed (telat 15m + OT 40m → 25m) — keduanya bisa dimatikan di pengaturan
 - **Cetak semua sekaligus:** satu koneksi Bluetooth, satu struk penuh per karyawan (tombol **Cetak Semua**)
 - **Preview semua karyawan:** struk penuh setiap karyawan dalam satu halaman yang bisa digulir (tombol **Preview Semua**) — tanpa klik satu per satu; rekap ringkasan tetap bisa dicetak sebagai satu struk
 - **Cetak Bluetooth** ke printer ESC/POS 58mm (preset Generic BLE, PT-210/EC204, Rongta/Xprinter, atau UUID manual)
@@ -28,7 +30,7 @@ npm run build    # production build → dist/
 Tes logika parser/statistik/ESC-POS:
 
 ```bash
-npm test                # 87 assertions
+npm test                # 96 assertions
 node scripts/make-test-xlsx.cjs   # buat file xlsx uji sintetik
 ```
 
@@ -71,6 +73,6 @@ src/
 - OCR memuat Tesseract.js dari CDN (`index.html`) — butuh koneksi internet saat pertama kali memakai mode Foto.
 - Data tersimpan di `localStorage` browser; ganti periode data otomatis mengosongkan cache edit lama (cache dikunci per nama+periode).
 
-## Perbaikan v1.1 → v1.4
+## Perbaikan v1.1 → v1.5
 
-Rincian lengkap di [FIXES.md](FIXES.md). v1.1: crash saat reload halaman, tanggal bergeser 1 hari, edit bocor antar periode, batas 100 karyawan, print kolom tidak lurus, refactor dari satu file 2051-baris. v1.2: clock-in tanpa clock-out = ½ hari, tombol Cetak Semua (batch, satu koneksi), rekap semua karyawan. v1.3: bug tema gelap (komentar `//` membunuh seluruh stylesheet → UI tampak putih), tombol buka file `.txt` di mode Tempel, Preview Semua (struk penuh semua karyawan dalam satu halaman). v1.4: logika ½ hari berbasis jam PULANG (pulang sebelum 13:00 = ½), minus OT (pulang 11:54 → −6m), toggle kompensasi terlambat↔OT, ½ hari diukur terhadap jam selesai ½ hari.
+Rincian lengkap di [FIXES.md](FIXES.md). v1.1: crash saat reload halaman, tanggal bergeser 1 hari, edit bocor antar periode, batas 100 karyawan, print kolom tidak lurus, refactor dari satu file 2051-baris. v1.2: clock-in tanpa clock-out = ½ hari, tombol Cetak Semua (batch, satu koneksi), rekap semua karyawan. v1.3: bug tema gelap (komentar `//` membunuh seluruh stylesheet → UI tampak putih), tombol buka file `.txt` di mode Tempel, Preview Semua (struk penuh semua karyawan dalam satu halaman). v1.4: logika ½ hari berbasis jam PULANG (pulang sebelum 13:00 = ½), minus OT (pulang 11:54 → −6m), toggle kompensasi terlambat↔OT (kini default NYALA, net & signed), ½ hari diukur terhadap jam selesai ½ hari.

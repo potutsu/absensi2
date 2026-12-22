@@ -1,6 +1,17 @@
-# Perbaikan v1.1 → v1.2 → v1.3 → v1.4
+# Perbaikan v1.1 → v1.2 → v1.3 → v1.4 → v1.5
 
-Diuji dengan `node scripts/test.mjs` (v1.4: 87 assertion lulus), `npm run build`, dan uji browser end-to-end termasuk kasus LINA nyata (14–18/12: ½ hari keluar 12:33, minus OT −6m, Hadir 3.5).
+Diuji dengan `node scripts/test.mjs` (v1.5: 96 assertion lulus), `npm run build`, dan uji browser end-to-end termasuk kasus nyata: LINA 14–18/12 (½ hari keluar 12:33, minus OT −6m, Hadir 3.5) dan kompensasi (masuk 07:45 telat 15m, OT kotor 40m → bersih 25m).
+
+## Perubahan v1.5 — kompensasi terlambat↔OT (net & signed)
+
+Kasus pembanding: masuk 07:45 (telat 15m dari batas 07:30), pulang dengan OT 40m → OT seharusnya **25m** (40 − 15).
+
+- **Kompensasi kini default NYALA** (toggle "Kompensasi (terlambat mengurangi OT)" di Pengaturan → Jadwal Kerja). Terlambat mengurangi OT hari yang sama, net.
+- **Signed, tidak di-clip 0:** bila terlambat > OT, hari itu OT-nya negatif (contoh: telat 60m, OT 10m → −50m) — konsisten dengan minus OT v1.4.
+- Matikan toggle → OT murni tanpa potongan terlambat (perilaku v1.4).
+- Terlambat tetap dilaporkan apa adanya di kolom LATE / Tot.Terlambat — kompensasi hanya memotong OT.
+
+Struk verifikasi (nyata di browser): `14/12 07:45 17:40 15m 25m` · Tot.Terlambat 15m · Tot.Lembur 25m.
 
 ## Perubahan v1.4 — logika ½ hari berbasis jam PULANG + minus OT
 
