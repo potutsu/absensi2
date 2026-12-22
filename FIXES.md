@@ -1,6 +1,31 @@
-# Perbaikan v1.1 → v1.2 → v1.3
+# Perbaikan v1.1 → v1.2 → v1.3 → v1.4
 
-Diuji dengan `node scripts/test.mjs` (v1.3: 71 assertion lulus), `npm run build`, dan uji browser end-to-end (upload file, tempel + buka .txt, reload, edit, preview cetak, preview semua, cetak semua).
+Diuji dengan `node scripts/test.mjs` (v1.4: 87 assertion lulus), `npm run build`, dan uji browser end-to-end termasuk kasus LINA nyata (14–18/12: ½ hari keluar 12:33, minus OT −6m, Hadir 3.5).
+
+## Perubahan v1.4 — logika ½ hari berbasis jam PULANG + minus OT
+
+Kasus pembanding (minggu LINA, masuk 07:0x, keluar 12:33): pulang 12:33 dengan 5j21m kerja dihitung hari penuh oleh aturan lama (ambang ½ hari = jam kerja), dan tidak ada OT negatif.
+
+### 1. ½ hari kini ditentukan jam PULANG (out-time based)
+- **Pulang sebelum "Batas Pulang ½ Hari" (default 13:00) → hari itu ½**, berapa pun jam kerjanya — keluar 12:33 = ½ hari.
+- Aturan lama tetap sebagai fallback: jam kerja < ambang (default 5j) → ½; clock-in tanpa clock-out → ½.
+- Kasus "masuk siang, kerja pendek, pulang sore" (mis. 12:00–15:00, 3j kerja): ½ hari via fallback, dan karena mereka hanya berutang setengah hari, OT diukur terhadap jam selesai ½ hari (12:00) → OT +3j, bukan utang palsu −2j.
+
+### 2. Minus OT (OT negatif saat pulang cepat) — toggle `otMinus`
+- Hari ½: OT diukur terhadap **"Jam Selesai ½ Hari" (default 12:00)** — pulang 11:54 → **−6m**.
+- Hari penuh: OT dihitung dari jam kerja berakhir; pulang tepat 17:00 → 0 (grace keluar tidak menciptakan "utang" palsu −5m), pulang 17:30 → +25m (grace +5 tetap untuk OT positif, konsisten v1.2).
+- Toggle mati → perilaku lama (OT tidak pernah negatif, di-clip ke 0).
+
+### 3. Kompensasi terlambat↔OT — toggle `otLateCompensation` (default mati)
+- Menyalanya: menit keterlambatan mengurangi OT hari yang sama (net), minimal 0.
+
+### 4. Pengaturan baru (Pengaturan → Jadwal Kerja)
+- Jam Selesai ½ Hari (default 12:00) · Batas Pulang ½ Hari (default 13:00) · toggle Minus OT (default nyala) · toggle Kompensasi (default mati).
+
+### 5. Tampilan angka negatif
+- `minsToDisplay` kini signed: −6m, −1j 30m — tampil di struk, preview, dan rekap.
+
+Hasil minggu LINA dengan aturan baru: 14/12 penuh OT 1j40m · 15/12 ½ OT −6m · 16/12 penuh OT 1j18m · 17/12 ½ OT 33m · 18/12 ½ (tanpa pulang) — **Hadir 3,5 · Tot.Lembur 3j25m**.
 
 ## Perubahan v1.3
 

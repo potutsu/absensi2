@@ -136,7 +136,7 @@ console.log('── stats.js ──')
   eq('present total', s.totalPresent, 4)      // 1 + 1 + 0.5 + 1 + 0.5
   eq('absent total', s.totalAbsent, 0)
   eq('late total', s.totalLate, 236)           // 1 + 235
-  eq('OT total', s.totalOT, 25)
+  eq('OT total (new ½-day OT: d3 = 15:00−12:00)', s.totalOT, 205) // 25 + 180
   // overnight carryover: 05:50 is Fr's ONLY punch, so it stays on Fr as a
   // clock-in (→ 0.5) instead of being wiped; Th already has a pulang
   eq('lone early punch kept as Fr clock-in', s.dailyData[4].firstIn, '05:50')
@@ -269,6 +269,47 @@ console.log('── escpos.js: rekap (summary of all employees) ──')
   // Separator between batch receipts
   const sep = buildSeparator()
   t('separator is feed+cut bytes', sep instanceof Uint8Array && sep.length === 6 && sep[0] === 27 && sep[3] === 29)
+}
+
+console.log('── stats.js: LINA week (out-based half-day + minus OT) ──')
+{
+  const emp = {
+    name: 'LINA', id: '', period: '14/12/2026 ~ 18/12/2026', startDate: new Date(2026, 11, 14),
+    days: [
+      { dayNum: 14, dayOfWeek: 'Mo', date: new Date(2026, 11, 14), masuk: '07:13', pulang: '18:45', middlePunches: [], isAbsent: false },
+      { dayNum: 15, dayOfWeek: 'Tu', date: new Date(2026, 11, 15), masuk: '07:03', pulang: '11:54', middlePunches: [], isAbsent: false },
+      { dayNum: 16, dayOfWeek: 'We', date: new Date(2026, 11, 16), masuk: '07:09', pulang: '18:23', middlePunches: [], isAbsent: false },
+      { dayNum: 17, dayOfWeek: 'Th', date: new Date(2026, 11, 17), masuk: '07:12', pulang: '12:33', middlePunches: [], isAbsent: false },
+      { dayNum: 18, dayOfWeek: 'Fr', date: new Date(2026, 11, 18), masuk: '07:12', pulang: '',       middlePunches: [], isAbsent: false },
+    ],
+  }
+  const s = calcStats(emp, DEFAULT_SETTINGS)
+  eq('LINA 14/12 full day (OT 1j40m)', s.dailyData[0].attendance, 1)
+  eq('LINA 14/12 OT 100m', s.dailyData[0].otMinutes, 100)        // 18:45−17:05
+  eq('LINA 15/12 half day (left 11:54)', s.dailyData[1].attendance, 0.5)
+  eq('LINA 15/12 minus OT −6m', s.dailyData[1].otMinutes, -6)     // 11:54−12:00
+  eq('LINA 16/12 OT 78m', s.dailyData[2].otMinutes, 78)           // 18:23−17:05
+  eq('LINA 17/12 half day (left 12:33 < 13:00)', s.dailyData[3].attendance, 0.5)
+  eq('LINA 17/12 half-day OT +33m (12:33−12:00)', s.dailyData[3].otMinutes, 33)
+  eq('LINA 18/12 clock-in-only → 0.5', s.dailyData[4].attendance, 0.5)
+  eq('LINA 18/12 OT 0 (no clock-out)', s.dailyData[4].otMinutes, 0)
+  eq('LINA Hadir 3.5', s.totalPresent, 3.5)
+  // 100 − 6 + 78 + 33 + 0 = 205
+  eq('LINA Tot.Lembur 205m (100−6+78+33)', s.totalOT, 205)
+
+  // minus OT display
+  eq('minsToDisplay −6', minsToDisplay(-6), '-6m')
+  eq('minsToDisplay −90', minsToDisplay(-90), '-1j 30m')
+
+  // otMinus OFF → clipped to 0 (old behavior)
+  const sOff = calcStats(emp, { ...DEFAULT_SETTINGS, otMinus: false })
+  eq('otMinus off: 15/12 OT clipped to 0', sOff.dailyData[1].otMinutes, 0)
+  eq('otMinus off: total 211', sOff.totalOT, 211)                 // 100+78+33
+
+  // kompensasi ON → late minutes subtract from OT
+  const sComp = calcStats(emp, { ...DEFAULT_SETTINGS, otLateCompensation: true })
+  // no late in LINA's week (all clock-ins before 08:05), so totals unchanged
+  eq('kompensasi with 0 late: total unchanged', sComp.totalOT, 205)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

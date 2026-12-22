@@ -28,7 +28,7 @@ npm run build    # production build → dist/
 Tes logika parser/statistik/ESC-POS:
 
 ```bash
-npm test                # 71 assertions
+npm test                # 87 assertions
 node scripts/make-test-xlsx.cjs   # buat file xlsx uji sintetik
 ```
 
@@ -71,6 +71,6 @@ src/
 - OCR memuat Tesseract.js dari CDN (`index.html`) — butuh koneksi internet saat pertama kali memakai mode Foto.
 - Data tersimpan di `localStorage` browser; ganti periode data otomatis mengosongkan cache edit lama (cache dikunci per nama+periode).
 
-## Perbaikan v1.1 → v1.3
+## Perbaikan v1.1 → v1.4
 
-Rincian lengkap di [FIXES.md](FIXES.md). v1.1: crash saat reload halaman, tanggal bergeser 1 hari, edit bocor antar periode, batas 100 karyawan, print kolom tidak lurus, refactor dari satu file 2051-baris. v1.2: clock-in tanpa clock-out = ½ hari, tombol Cetak Semua (batch, satu koneksi), rekap semua karyawan. v1.3: bug tema gelap (komentar `//` membunuh seluruh stylesheet → UI tampak putih), tombol buka file `.txt` di mode Tempel, Preview Semua (struk penuh semua karyawan dalam satu halaman).
+Rincian lengkap di [FIXES.md](FIXES.md). v1.1: crash saat reload halaman, tanggal bergeser 1 hari, edit bocor antar periode, batas 100 karyawan, print kolom tidak lurus, refactor dari satu file 2051-baris. v1.2: clock-in tanpa clock-out = ½ hari, tombol Cetak Semua (batch, satu koneksi), rekap semua karyawan. v1.3: bug tema gelap (komentar `//` membunuh seluruh stylesheet → UI tampak putih), tombol buka file `.txt` di mode Tempel, Preview Semua (struk penuh semua karyawan dalam satu halaman). v1.4: logika ½ hari berbasis jam PULANG (pulang sebelum 13:00 = ½), minus OT (pulang 11:54 → −6m), toggle kompensasi terlambat↔OT, ½ hari diukur terhadap jam selesai ½ hari.

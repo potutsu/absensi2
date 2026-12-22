@@ -10,13 +10,15 @@ export const timeToMins = (t) => {
   return h * 60 + m
 }
 
-/** 462 → "7j 42m"; 0 → "0" */
+/** 462 → "7j 42m"; -6 → "-6m"; -90 → "-1j 30m"; 0 → "0" (signed, for minus OT) */
 export const minsToDisplay = (mins) => {
-  if (!mins || mins <= 0) return '0'
-  const h = Math.floor(mins / 60), m = mins % 60
-  if (h === 0) return `${m}m`
-  if (m === 0) return `${h}j`
-  return `${h}j ${m}m`
+  if (!mins) return '0'
+  const sign = mins < 0 ? '-' : ''
+  const abs = Math.abs(mins)
+  const h = Math.floor(abs / 60), m = abs % 60
+  if (h === 0) return `${sign}${m}m`
+  if (m === 0) return `${sign}${h}j`
+  return `${sign}${h}j ${m}m`
 }
 
 /** 3 → "3"; 2.5 → "2.5" (attendance half-days) */

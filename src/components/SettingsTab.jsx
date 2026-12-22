@@ -60,6 +60,27 @@ export default function SettingsTab({ settings, onSave }) {
             <input type="number" min="1" max="12" step="0.5" value={s.halfDayThresholdHours} onChange={e => set('halfDayThresholdHours', e.target.value)} />
           </div>
         </div>
+        <div className="field-row">
+          <div className="field">
+            <label>Jam Selesai ½ Hari</label>
+            <input type="time" value={s.halfDayEndTime} onChange={e => set('halfDayEndTime', e.target.value)} />
+          </div>
+          <div className="field">
+            <label>Batas Pulang ½ Hari</label>
+            <input type="time" value={s.halfDayLeaveLimit} onChange={e => set('halfDayLeaveLimit', e.target.value)} />
+          </div>
+        </div>
+        <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.6 }}>
+          💡 Pulang <strong>sebelum Batas Pulang ½ Hari</strong> (mis. 13:00) → hari itu dihitung ½ hari, dan OT diukur terhadap <strong>Jam Selesai ½ Hari</strong> (mis. 12:00) — pulang lebih awal dari jam itu menghasilkan <strong>minus OT</strong>.
+        </div>
+        <div className="toggle-row">
+          <span>Minus OT (pulang cepat = OT negatif)</span>
+          <button className={`toggle ${s.otMinus ? 'on' : ''}`} onClick={() => set('otMinus', !s.otMinus)} />
+        </div>
+        <div className="toggle-row">
+          <span>Kompensasi (terlambat mengurangi OT)</span>
+          <button className={`toggle ${s.otLateCompensation ? 'on' : ''}`} onClick={() => set('otLateCompensation', !s.otLateCompensation)} />
+        </div>
         <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 14, lineHeight: 1.6 }}>
           💡 Scan sebelum <strong>Batas Mulai Shift</strong> dihitung sebagai lembur hari sebelumnya, bukan jam masuk hari ini.
         </div>

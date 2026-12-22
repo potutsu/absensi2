@@ -7,6 +7,11 @@ export const DEFAULT_SETTINGS = {
   graceOutMinutes: '5',
   shiftStartTime: '06:00',
   halfDayThresholdHours: '5',
+  // Half-day rules (out-time based) — see stats.js
+  halfDayEndTime: '12:00',     // ½-day entitlement: OT target when leaving on a half day
+  halfDayLeaveLimit: '13:00', // leave before this time → the day is a ½ day
+  otMinus: true,               // leaving early produces negative OT (minus OT)
+  otLateCompensation: false,   // late minutes subtract from OT (kompensasi)
   includeSaturday: false,
   printFontSize: 'normal',
   // Sheet column mapping
