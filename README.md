@@ -6,14 +6,15 @@ Cetak rekap absensi karyawan ke printer thermal Bluetooth 58mm langsung dari bro
 
 - **3 cara input data absensi:**
   - 📂 **File** — ekspor `.xls` / `.xlsx` dari mesin absensi (format blok per karyawan, default Sheet ke-5)
-  - 📋 **Tempel** — copy-paste dari Excel; format blok maupun raw punch (No | DevId | UserId | UName | Verify | DateTime) dideteksi otomatis
+  - 📋 **Tempel** — copy-paste dari Excel, atau **buka file `.txt` ekspor mesin langsung** (tombol "Buka file .txt"); format blok maupun raw punch (No | DevId | UserId | UName | Verify | DateTime) dideteksi otomatis
   - 📷 **Foto** — OCR screenshot/foto tabel (Tesseract.js), hasil bisa diedit sebelum diproses
 - **Rekap per karyawan:** hadir (½ hari), absen, total terlambat, total lembur (OT), dengan toleransi masuk/keluar dan batas shift yang bisa diatur
 - **½ hari otomatis:** clock-in tanpa clock-out tetap dihitung 0,5 hari — karyawan setengah hari yang tidak clock-out tidak hilang dari rekap
 - **Cetak semua sekaligus:** satu koneksi Bluetooth, satu struk penuh per karyawan (tombol **Cetak Semua**)
-- **Rekap semua karyawan:** ringkasan seluruh karyawan di layar (tombol **Rekap**) atau dicetak sebagai satu struk
+- **Preview semua karyawan:** struk penuh setiap karyawan dalam satu halaman yang bisa digulir (tombol **Preview Semua**) — tanpa klik satu per satu; rekap ringkasan tetap bisa dicetak sebagai satu struk
 - **Cetak Bluetooth** ke printer ESC/POS 58mm (preset Generic BLE, PT-210/EC204, Rongta/Xprinter, atau UUID manual)
 - **Edit manual** jam masuk/pulang per hari; koreksi tersimpan per karyawan+periode dan dipakai di daftar, detail, dan cetakan
+- **Tema gelap** — nyaman di mata, cocok untuk pemakaian lama di ponsel
 - Semua data & pengaturan tersimpan di `localStorage` — aman di-refresh
 
 ## Menjalankan
@@ -70,6 +71,6 @@ src/
 - OCR memuat Tesseract.js dari CDN (`index.html`) — butuh koneksi internet saat pertama kali memakai mode Foto.
 - Data tersimpan di `localStorage` browser; ganti periode data otomatis mengosongkan cache edit lama (cache dikunci per nama+periode).
 
-## Perbaikan v1.1 → v1.2
+## Perbaikan v1.1 → v1.3
 
-Rincian lengkap di [FIXES.md](FIXES.md). v1.1: crash saat reload halaman, tanggal bergeser 1 hari, edit bocor antar periode, batas 100 karyawan, print kolom tidak lurus, refactor dari satu file 2051-baris. v1.2: clock-in tanpa clock-out = ½ hari, tombol Cetak Semua (batch, satu koneksi), rekap semua karyawan di layar/cetak.
+Rincian lengkap di [FIXES.md](FIXES.md). v1.1: crash saat reload halaman, tanggal bergeser 1 hari, edit bocor antar periode, batas 100 karyawan, print kolom tidak lurus, refactor dari satu file 2051-baris. v1.2: clock-in tanpa clock-out = ½ hari, tombol Cetak Semua (batch, satu koneksi), rekap semua karyawan. v1.3: bug tema gelap (komentar `//` membunuh seluruh stylesheet → UI tampak putih), tombol buka file `.txt` di mode Tempel, Preview Semua (struk penuh semua karyawan dalam satu halaman).

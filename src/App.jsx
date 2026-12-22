@@ -63,7 +63,7 @@ export default function App() {
         <div className="logo">🕐</div>
         <div>
           <h1>Absensi Printer</h1>
-          <p>v1.2 · WebBluetooth · 58mm</p>
+          <p>v1.3 · WebBluetooth · 58mm</p>
         </div>
         {employees.length > 0 && (
           <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>

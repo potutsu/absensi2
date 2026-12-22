@@ -1,5 +1,7 @@
-// All app styling in one stylesheet, loaded via main.jsx (replaces the
-// CSS-as-JS-string that was injected at runtime).
+/* All app styling in one stylesheet, loaded via main.jsx (replaces the
+   CSS-as-JS-string that was injected at runtime).
+   NOTE: must be a real CSS comment — a "//" comment here makes the parser
+   swallow the :root block below and the whole dark theme silently dies. */
 
 :root {
   --bg:     #0b1120;

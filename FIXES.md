@@ -1,6 +1,22 @@
-# Perbaikan v1.1 → v1.2
+# Perbaikan v1.1 → v1.2 → v1.3
 
-Diuji dengan `node scripts/test.mjs` (v1.2: 71 assertion lulus), `npm run build`, dan uji browser end-to-end (upload file, tempel, reload, edit, preview cetak, rekap, cetak semua).
+Diuji dengan `node scripts/test.mjs` (v1.3: 71 assertion lulus), `npm run build`, dan uji browser end-to-end (upload file, tempel + buka .txt, reload, edit, preview cetak, preview semua, cetak semua).
+
+## Perubahan v1.3
+
+### 1. Tema gelap "hilang" — seluruh UI tampak putih menyilaukan
+- **Lokasi:** `src/styles.css` baris pertama.
+- **Penyebab:** komentar pembuka memakai `//` (sintaks JavaScript, **bukan** CSS). Parser CSS menganggapnya invalid dan menelan blok `:root { --bg, --text, ... }` sesudahnya saat error-recovery. Akibatnya semua `var(--…)` tidak berisi: background transparan, teks hitam → halaman putih.
+- **Perbaikan:** komentar diganti `/* … */` CSS yang benar. Tema gelap (navy `#0b1120`) yang memang sudah tertulis kini benar-benar termuat.
+
+### 2. Buka file .txt di mode Tempel
+- Tombol **"📄 Buka file .txt"** di bawah area tempel: memuat isi file teks ekspor mesin ke area tempel (UTF-8), lengkap dengan deteksi format — pipeline persis sama seperti tempel manual, hanya sumbernya file. Ada penghitung baris untuk konfirmasi.
+- Berguna saat ekspor mesin berupa `.txt` yang tidak enak dibuka/di-copy satu per satu di ponsel.
+
+### 3. Preview Semua (ganti rekap ringkasan di layar)
+- **Masalah:** rekap sebelumnya hanya tabel ringkasan (nama/hadir/absen) tanpa detail per hari — tidak cukup untuk mengecek.
+- **Perbaikan:** tombol **"👁️ Preview Semua"** menampilkan **struk penuh setiap karyawan** (tabel per hari, masuk/keluar/terlambat/OT, total) dalam satu halaman yang bisa digulir — persis seperti membuka satu per satu, tanpa harus klik-klik. Tombol **Detail →** di tiap struk tetap membuka layar edit karyawan itu.
+- Cetak rekap ringkasan tetap tersedia lewat tombol 🖨️ (kolom 32 karakter, nama panjang di-`…`).
 
 ## Perubahan v1.2
 

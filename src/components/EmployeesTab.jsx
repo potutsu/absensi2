@@ -2,16 +2,16 @@ import { useState } from 'react'
 import { formatAttendance, minsToDisplay } from '../lib/time.js'
 import { calcStats } from '../lib/stats.js'
 import { withEdits, hasEdits } from '../lib/edits.js'
-import { buildEscPos, buildSeparator, buildRekapEscPos, buildRekapText } from '../lib/escpos.js'
+import { buildEscPos, buildPreviewText, buildSeparator, buildRekapEscPos } from '../lib/escpos.js'
 import { printBluetooth, printBluetoothBatch } from '../lib/bluetooth.js'
 import EmployeeDetail from './EmployeeDetail.jsx'
 import Toast from './Toast.jsx'
 
-/* ── Employees Tab: list, rekap (summary of all), batch print ── */
+/* ── Employees Tab: list, preview semua (all receipts on one page), batch print ── */
 export default function EmployeesTab({ employees, settings }) {
   const [selected, setSelected] = useState(null)
   const [search, setSearch]     = useState('')
-  const [showRekap, setShowRekap] = useState(false)
+  const [showAll, setShowAll]   = useState(false)
   const [printMsg, setPrintMsg] = useState('')
   const [printStatus, setPrintStatus] = useState('idle') // idle | working | success | error
 
@@ -49,40 +49,37 @@ export default function EmployeesTab({ employees, settings }) {
     if (status !== 'working') setTimeout(() => { setPrintStatus('idle'); setPrintMsg('') }, ms)
   }
 
-  /* ── Rekap: one receipt summarising all employees ── */
+  /* ── Batch print: one full receipt per employee, one connection ── */
+  const handlePrintAll = async () => {
+    flash('working', 'Menghubungkan ke printer...')
+    try {
+      const jobs = []
+      filtered.forEach(emp => {
+        const stats = calcStats(emp, settings)
+        jobs.push(buildEscPos(emp, stats, settings))
+        jobs.push(buildSeparator())
+      })
+      await printBluetoothBatch(jobs, settings, (i, total) => {
+        const done = Math.floor(i / 2) + 1
+        setPrintMsg(`Mencetak ${done} dari ${filtered.length} karyawan...`)
+      })
+      flash('success', `Selesai! ${filtered.length} struk dicetak.`)
+    } catch (err) {
+      flash('error', err.message)
+    }
+  }
+
+  /* ── Rekap (summary receipt) print ── */
   const handlePrintRekap = async () => {
     flash('working', 'Menghubungkan ke printer...')
     try {
-      const data = buildRekapEscPos(working, settings)
+      const data = buildRekapEscPos(filtered, settings)
       await printBluetooth(data, settings)
       flash('success', 'Rekap berhasil dicetak!')
     } catch (err) {
       flash('error', err.message)
     }
   }
-
-  /* ── Batch print: one full receipt per employee, one connection ── */
-  const handlePrintAll = async () => {
-    flash('working', 'Menghubungkan ke printer...')
-    try {
-      const jobs = []
-      working.forEach(emp => {
-        const stats = calcStats(emp, settings)
-        jobs.push(buildEscPos(emp, stats, settings))
-        jobs.push(buildSeparator())
-      })
-      await printBluetoothBatch(jobs, settings, (i, total) => {
-        // i counts full receipts only; separators sit between jobs
-        const done = Math.floor(i / 2) + 1
-        setPrintMsg(`Mencetak ${done} dari ${working.length} karyawan...`)
-      })
-      flash('success', `Selesai! ${working.length} struk dicetak.`)
-    } catch (err) {
-      flash('error', err.message)
-    }
-  }
-
-  const rekapText = buildRekapText(working, settings)
 
   return (
     <div>
@@ -110,10 +107,10 @@ export default function EmployeesTab({ employees, settings }) {
         </button>
         <button
           className="btn btn-secondary btn-sm"
-          onClick={() => setShowRekap(!showRekap)}
-          title="Tampilkan rekap semua karyawan"
+          onClick={() => setShowAll(!showAll)}
+          title="Tampilkan struk penuh semua karyawan dalam satu halaman"
         >
-          {showRekap ? '🙈 Rekap' : '📊 Rekap'}
+          {showAll ? '🙈 Sembunyikan' : '👁️ Preview Semua'}
         </button>
         <button
           className="btn btn-secondary btn-sm"
@@ -129,9 +126,34 @@ export default function EmployeesTab({ employees, settings }) {
         <Toast type={printStatus === 'error' ? 'error' : printStatus === 'success' ? 'success' : 'info'} msg={printMsg} />
       )}
 
-      {/* ── Rekap preview ── */}
-      {showRekap && (
-        <div className="print-preview" style={{ marginBottom: 12 }}>{rekapText}</div>
+      {/* ── Preview semua: every employee's full receipt, one scrollable page ── */}
+      {showAll && (
+        <>
+          <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>
+            Preview struk penuh {filtered.length} karyawan — sama seperti buka satu per satu, cukup gulir:
+          </div>
+          {filtered.map((emp, i) => {
+            const stats = calcStats(emp, settings)
+            return (
+              <div key={i} style={{ marginBottom: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--teal)', fontFamily: 'var(--sans)' }}>
+                    #{i + 1} · {emp.name}
+                  </span>
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    style={{ padding: '4px 10px', fontSize: 11 }}
+                    onClick={() => setSelected(emp)}
+                    title="Buka detail & edit karyawan ini"
+                  >
+                    Detail →
+                  </button>
+                </div>
+                <div className="print-preview" style={{ margin: 0 }}>{buildPreviewText(emp, stats)}</div>
+              </div>
+            )
+          })}
+        </>
       )}
 
       <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 10, fontFamily: 'var(--mono)' }}>

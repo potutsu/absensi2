@@ -73,6 +73,23 @@ export default function UploadTab({ settings, onParsed, fileInfo, setFileInfo })
     } else { setDetectedFmt(null) }
   }
 
+  /* Load a .txt export file into the paste area (machine exports are plain
+     text; this feeds them through the SAME tempel pipeline, unchanged). */
+  const loadTxtFile = (file) => {
+    if (!file) return
+    setError('')
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      const txt = String(e.target.result || '')
+      if (!txt.trim()) { setError('File kosong atau tidak terbaca.'); return }
+      setPasteText(txt)
+      try { setDetectedFmt(detectFormat(tsvTo2D(txt.trim()))) }
+      catch { setDetectedFmt(null) }
+    }
+    reader.onerror = () => setError('Gagal membaca file.')
+    reader.readAsText(file, 'utf-8')
+  }
+
   /* ── OCR mode ── */
   const handleImageSelect = (file) => {
     if (!file || !file.type.startsWith('image/')) {
@@ -181,7 +198,7 @@ export default function UploadTab({ settings, onParsed, fileInfo, setFileInfo })
           )}
           <textarea
             className="paste-area"
-            placeholder={'Tempel data dari Excel di sini...\n\nKolom yang didukung:\n• Format blok (Sheet 5): tabel lebar per tanggal\n• Format raw: No | DevId | UserId | UName | Verify | DateTime'}
+            placeholder={'Tempel data dari Excel di sini...\n\nKolom yang didukung:\n• Format blok (Sheet 5): tabel lebar per tanggal\n• Format raw: No | DevId | UserId | UName | Verify | DateTime\n\nAtau buka file .txt hasil ekspor mesin absensi dengan tombol di bawah.'}
             value={pasteText}
             onChange={handlePasteChange}
             spellCheck={false}
@@ -192,6 +209,17 @@ export default function UploadTab({ settings, onParsed, fileInfo, setFileInfo })
             </button>
             {pasteText && (
               <button className="btn btn-secondary btn-sm" onClick={() => { setPasteText(''); setDetectedFmt(null) }}>🗑️</button>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+            <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }} title="Buka file .txt ekspor mesin ke area tempel">
+              📄 Buka file .txt
+              <input type="file" accept=".txt,text/plain" style={{ display: 'none' }} onChange={e => { loadTxtFile(e.target.files[0]); e.target.value = '' }} />
+            </label>
+            {pasteText && (
+              <span style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'var(--mono)' }}>
+                {pasteText.trim().split(/\n/).length.toLocaleString('id-ID')} baris di area tempel
+              </span>
             )}
           </div>
           <div style={{ marginTop: 10, fontSize: 11, color: 'var(--muted)', lineHeight: 1.6 }}>
