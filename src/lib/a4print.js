@@ -1,7 +1,8 @@
-// A4 attendance slip for DESKTOP printers (non-thermal): rendered as clean
-// HTML in a hidden iframe and sent to the browser's native print dialog,
-// so it works with any printer installed on the device (no Bluetooth).
-// One employee per page via CSS page-break.
+// Attendance slip for DESKTOP printers (non-thermal): rendered as clean HTML
+// in a hidden iframe and sent to the browser's native print dialog, so it
+// works with any printer installed on the device (no Bluetooth).
+// Paper size (default A5), orientation and 2-slips-per-page are settings.
+// Compact layout: no title/no signature block — informational only.
 import { formatDate, minsToDisplay, formatAttendance } from './time.js'
 import { calcStats } from './stats.js'
 
@@ -12,45 +13,63 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
 
 const DAY_ID = { Mo: 'Senin', Tu: 'Selasa', We: 'Rabu', Th: 'Kamis', Fr: 'Jumat', Sa: 'Sabtu', Su: 'Minggu' }
 
-const CSS = `
-  @page { size: A4 portrait; margin: 14mm 15mm; }
+const PAPERS = ['A5', 'A4', 'B5', 'letter']
+
+/**
+ * Day-table font tier by row count: a short period prints BIG, a full month
+ * (26–31 rows) still fits one page. `half` = 2-per-page mode (half height).
+ */
+function dayFont(n, half) {
+  if (half) return n <= 6 ? '11pt' : n <= 10 ? '10pt' : '9pt'
+  return n <= 12 ? '12.5pt' : n <= 18 ? '11pt' : n <= 24 ? '10pt' : '9.5pt'
+}
+
+function buildCSS(s) {
+  const paper = PAPERS.includes(s.slipPaper) ? s.slipPaper : 'A5'
+  const orient = s.slipOrientation === 'landscape' ? 'landscape' : 'portrait'
+  const two = !!s.slipTwoPerPage
+  const big = paper === 'A4' || paper === 'letter' || paper === 'B5'
+  return `
+  @page { size: ${paper} ${orient}; margin: ${big ? '11mm 13mm' : '9mm 10mm'}; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif; color: #000; background: #fff; margin: 0; font-size: 11pt; line-height: 1.4; }
+  body { font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif; color: #000; background: #fff; margin: 0; font-size: 11pt; line-height: 1.35; }
+  ${two ? `
+  .page { page-break-after: always; break-after: page; }
+  .page:last-child { page-break-after: auto; break-after: auto; }
+  .slip { break-inside: avoid; page-break-inside: avoid; }
+  .cutline { border: 0; border-top: 1.5px dashed #888; margin: 3.5mm 0 2mm; text-align: center; font-size: 8pt; color: #666; }
+  ` : `
   .slip { page-break-after: always; break-after: page; }
   .slip:last-child { page-break-after: auto; break-after: auto; }
-  .company { text-align: center; font-weight: bold; font-size: 14pt; text-transform: uppercase; letter-spacing: 1px; }
-  .doc-title { text-align: center; font-size: 11.5pt; margin-top: 1mm; letter-spacing: 2px; }
-  .rule { border: 0; border-top: 2.5px solid #000; margin: 3mm 0 2.5mm; }
-  .rule-thin { border: 0; border-top: 1px solid #000; margin: 0 0 3mm; }
-  table.meta { border-collapse: collapse; width: 100%; margin-bottom: 1mm; }
-  table.meta td { padding: 0.6mm 0; vertical-align: top; }
-  table.meta td.k { width: 22mm; font-weight: bold; }
-  table.meta td.s { width: 5mm; }
-  table.days { width: 100%; border-collapse: collapse; margin-top: 2mm; font-size: 10pt; }
-  table.days th { background: #e9e9e9; border: 1px solid #444; padding: 1.4mm 2mm; text-align: center; }
-  table.days td { border: 1px solid #444; padding: 1.1mm 2mm; }
+  `}
+  .company { text-align: center; font-weight: bold; font-size: 13pt; text-transform: uppercase; letter-spacing: .5px; margin-bottom: 2.5mm; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; }
+  .head .name { font-weight: bold; font-size: 15pt; }
+  .head .id { font-size: 10.5pt; color: #222; }
+  .period { font-size: 9.5pt; margin: 1mm 0 2.5mm; }
+  table.days { width: 100%; border-collapse: collapse; margin-top: 1mm; }
+  table.days th { background: #e9e9e9; border: 1px solid #444; padding: 1.3mm 1.6mm; text-align: center; }
+  table.days td { border: 1px solid #444; padding: 1.1mm 1.6mm; }
   table.days td.c { text-align: center; }
   table.days td.time { font-family: 'Courier New', Courier, monospace; text-align: center; }
   table.days td.num { text-align: right; font-family: 'Courier New', Courier, monospace; }
   table.days tr.absent td { color: #555; }
-  .totals { display: flex; gap: 6mm; margin-top: 4mm; }
-  .totals .box { flex: 1; border: 1px solid #444; padding: 2mm 3mm; text-align: center; }
-  .totals .box .lbl { font-size: 9.5pt; color: #333; }
-  .totals .box .val { font-weight: bold; font-size: 12pt; margin-top: 1mm; }
-  .sign-date { text-align: right; margin-top: 12mm; }
-  .sign-row { display: flex; margin-top: 2mm; }
-  .sign-col { flex: 1; text-align: center; }
-  .sign-col .role { font-size: 10pt; }
-  .sign-col .space { height: 18mm; }
-  .sign-col .line { border-top: 1px solid #000; width: 70%; margin: 0 auto; padding-top: 1mm; font-size: 10pt; }
+  table.totals { width: 100%; border-collapse: collapse; margin-top: 3mm; }
+  table.totals td { border: 1px solid #444; text-align: center; padding: 1.6mm 1mm; width: 25%; }
+  table.totals .lbl { font-size: 9pt; color: #333; }
+  table.totals .val { font-weight: bold; font-size: 12.5pt; margin-top: .5mm; }
 `
+}
 
 /** One employee's attendance slip, as an HTML string. Pure function (node-safe). */
-export function buildA4SlipHtml(employee, stats, settings) {
-  const company = esc((settings && settings.companyName) || 'Slip Absensi Karyawan')
+export function buildSlipHtml(employee, stats, settings) {
+  const s = settings || {}
   const name = esc(employee.name || '-')
   const id = esc(employee.id || '-')
   const period = esc(employee.period || '-')
+  const company = esc(s.companyName || '')
+  const n = stats.dailyData.length
+  const two = !!s.slipTwoPerPage
 
   const rows = stats.dailyData.map((day) => {
     const dateLbl = formatDate(day.date) || String(day.dayNum).padStart(2, '0')
@@ -60,67 +79,63 @@ export function buildA4SlipHtml(employee, stats, settings) {
     const outT = day.lastOut || '—'
     const late = day.lateMinutes > 0 ? minsToDisplay(day.lateMinutes) : '—'
     const ot = day.otMinutes !== 0 ? minsToDisplay(day.otMinutes) : '—'
-    const ket = absent ? 'ABSEN' : (day.attendance === 0.5 ? '½ hari' : 'Hadir')
+    const hadir = absent ? 'A' : (day.attendance === 0.5 ? '½' : '1')
     return `<tr${absent ? ' class="absent"' : ''}>` +
       `<td class="c">${dateLbl}</td><td class="c">${hari}</td>` +
       `<td class="time">${inT}</td><td class="time">${outT}</td>` +
       `<td class="num">${late}</td><td class="num">${ot}</td>` +
-      `<td class="c">${ket}</td></tr>`
+      `<td class="c">${hadir}</td></tr>`
   }).join('')
-
-  const today = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
 
   return `
 <div class="slip">
-  <div class="company">${company}</div>
-  <div class="doc-title">SLIP ABSENSI KARYAWAN</div>
-  <hr class="rule"><hr class="rule-thin">
-  <table class="meta">
-    <tr><td class="k">Nama</td><td class="s">:</td><td><b>${name}</b></td></tr>
-    <tr><td class="k">No. ID</td><td class="s">:</td><td>${id}</td></tr>
-    <tr><td class="k">Periode</td><td class="s">:</td><td>${period}</td></tr>
-  </table>
-  <table class="days">
+  ${company ? `<div class="company">${company}</div>` : ''}
+  <div class="head">
+    <span class="name">${name}</span>
+    <span class="id">ID ${id}</span>
+  </div>
+  <div class="period">Periode: ${period}</div>
+  <table class="days" style="font-size:${dayFont(n, two)}">
     <thead>
-      <tr><th>Tgl</th><th>Hari</th><th>Masuk</th><th>Keluar</th><th>Tlb</th><th>Lembur</th><th>Keterangan</th></tr>
+      <tr><th>Tgl</th><th>Hari</th><th>Masuk</th><th>Keluar</th><th>Tlb</th><th>Lembur</th><th>Hadir</th></tr>
     </thead>
     <tbody>${rows}</tbody>
   </table>
-  <div class="totals">
-    <div class="box"><div class="lbl">Hadir</div><div class="val">${formatAttendance(stats.totalPresent)} hari</div></div>
-    <div class="box"><div class="lbl">Absen</div><div class="val">${formatAttendance(stats.totalAbsent)} hari</div></div>
-    <div class="box"><div class="lbl">Tot. Terlambat</div><div class="val">${minsToDisplay(stats.totalLate)}</div></div>
-    <div class="box"><div class="lbl">Tot. Lembur</div><div class="val">${minsToDisplay(stats.totalOT)}</div></div>
-  </div>
-  <div class="sign-date">…………………, ${today}</div>
-  <div class="sign-row">
-    <div class="sign-col">
-      <div class="role">Karyawan</div>
-      <div class="space"></div>
-      <div class="line">( ${name} )</div>
-    </div>
-    <div class="sign-col">
-      <div class="role">HRD</div>
-      <div class="space"></div>
-      <div class="line">( ……………… )</div>
-    </div>
-  </div>
+  <table class="totals">
+    <tr>
+      <td><div class="lbl">Hadir</div><div class="val">${formatAttendance(stats.totalPresent)} hari</div></td>
+      <td><div class="lbl">Absen</div><div class="val">${formatAttendance(stats.totalAbsent)} hari</div></td>
+      <td><div class="lbl">Terlambat</div><div class="val">${minsToDisplay(stats.totalLate)}</div></td>
+      <td><div class="lbl">Lembur</div><div class="val">${minsToDisplay(stats.totalOT)}</div></td>
+    </tr>
+  </table>
 </div>`
 }
 
-/** Full document: one slip per employee, one page each (pure, node-safe). */
-export function buildA4DocHtml(employees, settings) {
-  const slips = employees.map((emp) => buildA4SlipHtml(emp, calcStats(emp, settings), settings)).join('')
-  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Slip Absensi</title><style>${CSS}</style></head><body>${slips}</body></html>`
+/** Full document: one slip per page (or 2 per page with a cut line). Pure, node-safe. */
+export function buildDocHtml(employees, settings) {
+  const s = settings || {}
+  const slips = employees.map((emp) => buildSlipHtml(emp, calcStats(emp, s), s))
+  let body
+  if (s.slipTwoPerPage) {
+    body = ''
+    for (let i = 0; i < slips.length; i += 2) {
+      const pair = slips.slice(i, i + 2)
+      body += `<div class="page">${pair.join('<div class="cutline">✂ potong di sini</div>')}</div>`
+    }
+  } else {
+    body = slips.join('')
+  }
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>Slip Absensi</title><style>${buildCSS(s)}</style></head><body>${body}</body></html>`
 }
 
 /**
  * Print the given employees on a desktop printer: hidden iframe →
  * native browser print dialog. No Bluetooth involved.
  */
-export function printA4Doc(employees, settings) {
+export function printSlips(employees, settings) {
   if (typeof document === 'undefined' || !employees.length) return
-  const html = buildA4DocHtml(employees, settings)
+  const html = buildDocHtml(employees, settings)
   const iframe = document.createElement('iframe')
   // Fully off the layout but still renderable/printable
   Object.assign(iframe.style, {

@@ -93,8 +93,30 @@ export default function SettingsTab({ settings, onSave }) {
       <div className="card">
         <div className="section-divider">🖨️ Cetak</div>
         <div className="field">
-          <label>Nama Perusahaan (slip A4)</label>
-          <input type="text" value={s.companyName || ''} onChange={e => set('companyName', e.target.value)} placeholder="PT Contoh Sejahtera" />
+          <label>Nama Perusahaan (opsional, header slip)</label>
+          <input type="text" value={s.companyName || ''} onChange={e => set('companyName', e.target.value)} placeholder="Kosongkan jika tidak perlu" />
+        </div>
+        <div className="field-row">
+          <div className="field">
+            <label>Ukuran Kertas Slip</label>
+            <select value={s.slipPaper || 'A5'} onChange={e => set('slipPaper', e.target.value)}>
+              <option value="A5">A5 (148×210mm)</option>
+              <option value="A4">A4 (210×297mm)</option>
+              <option value="B5">B5 (176×250mm)</option>
+              <option value="letter">Letter (216×279mm)</option>
+            </select>
+          </div>
+          <div className="field">
+            <label>Orientasi</label>
+            <select value={s.slipOrientation || 'portrait'} onChange={e => set('slipOrientation', e.target.value)}>
+              <option value="portrait">Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
+          </div>
+        </div>
+        <div className="toggle-row">
+          <span>2 slip per halaman (hemat kertas, ada garis potong)</span>
+          <button className={`toggle ${s.slipTwoPerPage ? 'on' : ''}`} onClick={() => set('slipTwoPerPage', !s.slipTwoPerPage)} />
         </div>
         <div className="field">
           <label>Ukuran Font</label>

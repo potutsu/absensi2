@@ -1,18 +1,18 @@
 // Default settings + Bluetooth printer presets.
 
 export const DEFAULT_SETTINGS = {
-  scheduleStart: '08:00',
+  scheduleStart: '07:00',
   scheduleEnd: '17:00',
-  graceMinutes: '5',
-  graceOutMinutes: '5',
+  graceMinutes: '15',
+  graceOutMinutes: '15',
   shiftStartTime: '06:00',
-  halfDayThresholdHours: '5',
+  halfDayThresholdHours: '1',
   // Half-day rules (out-time based) — see stats.js
   halfDayEndTime: '12:00',     // ½-day entitlement: OT target when leaving on a half day
-  halfDayLeaveLimit: '13:00', // leave before this time → the day is a ½ day
+  halfDayLeaveLimit: '15:00', // leave before this time → the day is a ½ day
   otMinus: true,               // leaving early produces negative OT (minus OT)
   otLateCompensation: true,    // late minutes subtract from OT, net & signed: OT 40 − late 15 = 25
-  includeSaturday: false,
+  includeSaturday: true,
   printFontSize: 'normal',
   companyName: '',              // header on the A4 desktop-printer slip
   // Sheet column mapping
@@ -30,7 +30,7 @@ export const DEFAULT_SETTINGS = {
   otInOffset: '10',
   otOutOffset: '12',
   // Bluetooth
-  btPreset: 'generic',
+  btPreset: 'pt210',
   btServiceUUID: '0000ff00-0000-1000-8000-00805f9b34fb',
   btCharUUID: '0000ff02-0000-1000-8000-00805f9b34fb',
 }

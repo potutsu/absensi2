@@ -4,7 +4,7 @@ import { calcStats } from '../lib/stats.js'
 import { withEdits, hasEdits } from '../lib/edits.js'
 import { buildEscPos, buildPreviewText, buildSeparator, buildRekapEscPos } from '../lib/escpos.js'
 import { printBluetooth, printBluetoothBatch } from '../lib/bluetooth.js'
-import { printA4Doc } from '../lib/a4print.js'
+import { printSlips } from '../lib/a4print.js'
 import EmployeeDetail from './EmployeeDetail.jsx'
 import Toast from './Toast.jsx'
 
@@ -82,8 +82,8 @@ export default function EmployeesTab({ employees, settings }) {
     }
   }
 
-  /* ── A4 print: desktop printer via native browser dialog, 1 employee/page ── */
-  const handlePrintA4 = () => printA4Doc(filtered, settings)
+  /* ── Slip print: desktop printer via native browser dialog ── */
+  const handlePrintSlip = () => printSlips(filtered, settings)
 
   return (
     <div>
@@ -118,10 +118,10 @@ export default function EmployeesTab({ employees, settings }) {
         </button>
         <button
           className="btn btn-secondary btn-sm"
-          onClick={handlePrintA4}
-          title="Cetak ke printer biasa (A4) — satu karyawan per halaman, lewat dialog print browser"
+          onClick={handlePrintSlip}
+          title="Cetak slip ke printer biasa — lewat dialog print browser (ukuran kertas atur di Pengaturan)"
         >
-          📄 A4
+          📄 Cetak Slip
         </button>
         <button
           className="btn btn-secondary btn-sm"

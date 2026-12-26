@@ -1,6 +1,18 @@
-# Perbaikan v1.1 → v1.2 → v1.3 → v1.4 → v1.5 → v1.6
+# Perbaikan v1.1 → v1.2 → v1.3 → v1.4 → v1.5 → v1.6 → v1.7
 
-Diuji dengan `node scripts/test.mjs` (v1.6: 112 assertion lulus), `npm run build`, dan uji browser end-to-end termasuk kasus nyata: LINA 14–18/12 (½ hari keluar 12:33, minus OT −6m, Hadir 3.5), kompensasi (masuk 07:45 telat 15m, OT kotor 40m → bersih 25m), dan cetak A4 (2 slip dalam satu dialog print, slip per-karyawan benar).
+Diuji dengan `node scripts/test.mjs` (v1.7: 125 assertion lulus), `npm run build`, dan uji browser end-to-end termasuk kasus nyata: LINA 14–18/12 (½ hari keluar 12:33, minus OT −6m, Hadir 3.5), kompensasi (masuk 07:45 telat 15m, OT kotor 40m → bersih 25m), dan slip A5 2-per-halaman (2 slip + garis potong dalam 1 halaman, kolom Hadir 1/½/A).
+
+## Perubahan v1.7 — slip ringkas: A5 default, tanpa judul/tanda tangan, 2 slip per halaman
+
+Masukan pemakai: header dobel (perusahaan + "SLIP ABSENSI KARYAWAN" — tidak perlu), kolom tanda tangan tidak perlu (informasional), kolom Keterangan ganti penanda sederhana, cetak di A5 hanya terisi 50–60% dan angka kecil.
+
+- **Ukuran kertas jadi pengaturan**: A5 (default), A4, B5, Letter + orientasi portrait/landscape — `@page` mengikuti, jadi slip tidak lagi "dipaksa kecil" oleh penskalaan A4→A5; angka tercetak ukuran penuh.
+- **Header tunggal opsional**: hanya baris perusahaan bila diisi (kosong = tanpa header sama sekali); judul "SLIP ABSENSI KARYAWAN" dihapus.
+- **Blok tanda tangan & tanggal dihapus** (Karyawan/HRD) — murni informasional.
+- **Kolom Keterangan → kolom Hadir** dengan penanda sederhana: `1` (hadir penuh), `½` (setengah hari), `A` (absen).
+- **2 slip per halaman** (toggle): hemat kertas — 2 karyawan per lembar dengan garis putus-putus "✂ potong di sini", slip ganjil tetap dapat halaman sendiri; otomatis aktif tiap 2 karyawan.
+- **Ukuran font tabel menyesuaikan jumlah hari**: mingguan besar (12.5pt), sebulan penuh mengecil bertahap (≥25 hari → 9.5pt) supaya tetap muat satu halaman; 2-per-halaman memakai tingkat lebih kecil.
+- Tombol berganti nama: "Cetak Slip" (toolbar: semua karyawan terlihat; detail: satu karyawan).
 
 ## Perubahan v1.6 — cetak ke printer biasa (A4, non-thermal)
 

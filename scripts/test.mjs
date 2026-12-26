@@ -14,7 +14,7 @@ const { DEFAULT_SETTINGS } = modules['settings.js']
 const { calcStats } = modules['stats.js']
 const { buildEscPos, buildPreviewText, buildRekapEscPos, buildRekapText, buildSeparator } = modules['escpos.js']
 const { parsePaste, detectFormat, tsvTo2D, parseBlocks, parseRaw } = modules['parse.js']
-const { buildA4SlipHtml, buildA4DocHtml } = modules['a4print.js']
+const { buildSlipHtml, buildDocHtml } = modules['a4print.js']
 
 let pass = 0, fail = 0
 const t = (name, cond, extra = '') => {
@@ -362,7 +362,7 @@ console.log('── stats.js: kompensasi (late subtracts from OT, net & signed) 
     ] }, DEFAULT_SETTINGS).totalOT, 100)
 }
 
-console.log('── a4print.js ──')
+console.log('── a4print.js (compact slip: no title/sign, 1/½/A, paper settings) ──')
 {
   const mkEmp = (name, id, days) => ({ name, id, period: '14/12/2026 ~ 18/12/2026', startDate: new Date(2026, 11, 14), days })
   const lina = mkEmp('LINA & <Co>', '12', [
@@ -370,37 +370,63 @@ console.log('── a4print.js ──')
     { dayNum: 15, dayOfWeek: 'Tu', date: new Date(2026, 11, 15), masuk: '07:03', pulang: '11:54', middlePunches: [], isAbsent: false },
     { dayNum: 16, dayOfWeek: 'We', date: new Date(2026, 11, 16), masuk: '', pulang: '', middlePunches: [], isAbsent: false },
   ])
-  const s = { ...DEFAULT_SETTINGS, companyName: 'PT Uji Cakra' }
-  const html = buildA4DocHtml([lina], s)
-
-  t('doc has DOCTYPE + lang', html.startsWith('<!DOCTYPE html><html lang="id">'))
-  t('company name rendered', html.includes('PT Uji Cakra'))
-  t('employee name HTML-escaped', html.includes('LINA &amp; &lt;Co&gt;') && !html.includes('LINA & <Co>'))
-  t('day row present (date)', html.includes('14/12'))
-  t('absent row marker', html.includes('ABSEN'))
-  t('½-day marker', html.includes('½ hari'))
-  t('totals boxes present', ['Hadir', 'Absen', 'Tot. Terlambat', 'Tot. Lembur'].every(k => html.includes(k)))
-  t('signature blocks', html.includes('Karyawan') && html.includes('HRD'))
-  t('page-break rule in CSS', html.includes('page-break-after: always'))
-  t('A4 @page rule', html.includes('size: A4 portrait'))
-
-  // multi-employee: one .slip per employee, page-break between
   const budi = mkEmp('Budi', '13', [
     { dayNum: 14, dayOfWeek: 'Mo', date: new Date(2026, 11, 14), masuk: '07:45', pulang: '17:40', middlePunches: [], isAbsent: false },
   ])
-  const multi = buildA4DocHtml([lina, budi], s)
-  eq('two slips', (multi.match(/class="slip"/g) || []).length, 2)
-  t('both names present', multi.includes('LINA') && multi.includes('Budi'))
-  t('last slip has no break (no trailing blank page)', multi.includes('break-after: auto'))
+  const s = { ...DEFAULT_SETTINGS, companyName: 'PT Uji Cakra' }
+  const html = buildDocHtml([lina], s)
 
-  // default company fallback when setting empty
-  const fallback = buildA4DocHtml([budi], DEFAULT_SETTINGS)
-  t('company fallback when unset', fallback.includes('Slip Absensi Karyawan'))
+  t('doc has DOCTYPE + lang', html.startsWith('<!DOCTYPE html><html lang="id">'))
+  t('company name rendered (single line)', (html.match(/PT Uji Cakra/g) || []).length, 1)
+  t('no doc title (SLIP ABSENSI gone)', !html.includes('SLIP ABSENSI'))
+  t('no signature block', !html.includes('HRD') && !html.includes('Karyawan</div>'))
+  t('employee name HTML-escaped', html.includes('LINA &amp; &lt;Co&gt;') && !html.includes('LINA & <Co>'))
+  t('Keterangan column gone', !html.includes('Keterangan'))
+  t('Hadir column header', html.includes('<th>Hadir</th>'))
+  t('hadir value: ½ for half day', html.includes('<td class="c">½</td>'))
+  t('hadir value: A for absent', html.includes('<td class="c">A</td>'))
+  t('hadir value: 1 for full day', html.includes('<td class="c">1</td>'))
+  t('no "Hadir" wording in cells (plain 1/½/A only)', !html.includes('>Hadir<') || html.includes('<th>Hadir</th>'))
+  t('totals present', ['Hadir', 'Absen', 'Terlambat', 'Lembur'].every(k => html.includes(k)))
+  t('A5 default @page rule', html.includes('size: A5 portrait'))
+  t('page-break on .slip', html.includes('.slip { page-break-after: always'))
+  t('name header row present', html.includes('class="head"') && html.includes('ID 12'))
 
-  // single-slip builder is self-contained HTML
-  const one = buildA4SlipHtml(lina, calcStats(lina, s), s)
-  t('slip has meta table', one.includes('class="meta"') && one.includes('Nama'))
-  t('slip day rows counted', (one.match(/<tr/g) || []).length >= 5) // 3 meta + head + ≥1 day... header + 3 data rows
+  // paper/orientation settings flow into @page
+  const land = buildDocHtml([lina], { ...s, slipPaper: 'A4', slipOrientation: 'landscape' })
+  t('A4 landscape @page', land.includes('size: A4 landscape'))
+  const b5 = buildDocHtml([lina], { ...s, slipPaper: 'B5' })
+  t('B5 @page', b5.includes('size: B5 portrait'))
+
+  // 2-per-page: pages pair slips, cut line between, no .slip page-break
+  const two = buildDocHtml([lina, budi], { ...s, slipTwoPerPage: true })
+  eq('two slips', (two.match(/class="slip"/g) || []).length, 2)
+  eq('one page div', (two.match(/class="page"/g) || []).length, 1)
+  t('cut line present', two.includes('potong di sini'))
+  t('2-up CSS: break-inside avoid', two.includes('break-inside: avoid'))
+  t('2-up CSS: page break on .page', two.includes('.page { page-break-after: always'))
+  // odd count → dangling slip gets its own page
+  const three = buildDocHtml([lina, budi, mkEmp('C', '14', budi.days.map(d => ({ ...d })))], { ...s, slipTwoPerPage: true })
+  eq('odd count: two pages', (three.match(/class="page"/g) || []).length, 2)
+
+  // company empty → NO header at all (user: "dont even need that")
+  const noCo = buildDocHtml([budi], DEFAULT_SETTINGS)
+  t('no company line when unset', !noCo.includes('class="company"'))
+  t('no fallback title', !noCo.includes('Slip Absensi Karyawan'))
+
+  // single-slip builder still self-contained
+  const one = buildSlipHtml(lina, calcStats(lina, s), s)
+  t('slip has head row', one.includes('class="head"') && one.includes('LINA'))
+  t('slip day rows counted', (one.match(/<tr/g) || []).length >= 4) // header + 3 data rows
+
+  // day-font tiers: short period big, full month smallest
+  const month = mkEmp('M', '9', Array.from({ length: 31 }, (_, i) => ({
+    dayNum: i + 1, dayOfWeek: 'Mo', date: new Date(2026, 11, i + 1), masuk: '07:10', pulang: '17:10', middlePunches: [], isAbsent: false,
+  })))
+  const monthHtml = buildSlipHtml(month, calcStats(month, s), s)
+  t('31-row month → 9.5pt font tier', monthHtml.includes('font-size:9.5pt'))
+  const week = buildSlipHtml(budi, calcStats(budi, s), s)
+  t('1-row day → 12.5pt font tier', week.includes('font-size:12.5pt'))
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

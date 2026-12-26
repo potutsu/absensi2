@@ -3,7 +3,7 @@ import { formatDate, minsToDisplay, formatAttendance } from '../lib/time.js'
 import { calcStats } from '../lib/stats.js'
 import { buildEscPos, buildPreviewText } from '../lib/escpos.js'
 import { printBluetooth } from '../lib/bluetooth.js'
-import { printA4Doc } from '../lib/a4print.js'
+import { printSlips } from '../lib/a4print.js'
 import { withEdits, saveEdits as persistEdits, clearEdits, hasEdits as checkEdits } from '../lib/edits.js'
 import Toast from './Toast.jsx'
 import EditModal from './EditModal.jsx'
@@ -106,10 +106,10 @@ export default function EmployeeDetail({ employee, settings, onBack }) {
         <button
           className="btn btn-secondary"
           style={{ flex: 1 }}
-          onClick={() => printA4Doc([workingEmployee], settings)}
-          title="Cetak ke printer biasa (A4) — lewat dialog print browser"
+          onClick={() => printSlips([workingEmployee], settings)}
+          title="Cetak slip ke printer biasa — lewat dialog print browser (ukuran kertas atur di Pengaturan)"
         >
-          📄 Cetak A4
+          📄 Cetak Slip
         </button>
         <button className="btn btn-secondary btn-sm" onClick={() => setShowEdit(true)} title="Edit data">
           ✏️
