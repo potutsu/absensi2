@@ -93,6 +93,10 @@ export default function SettingsTab({ settings, onSave }) {
       <div className="card">
         <div className="section-divider">🖨️ Cetak</div>
         <div className="field">
+          <label>Nama Perusahaan (slip A4)</label>
+          <input type="text" value={s.companyName || ''} onChange={e => set('companyName', e.target.value)} placeholder="PT Contoh Sejahtera" />
+        </div>
+        <div className="field">
           <label>Ukuran Font</label>
           <select value={s.printFontSize} onChange={e => set('printFontSize', e.target.value)}>
             <option value="normal">Normal (32 karakter/baris)</option>

@@ -6,7 +6,7 @@ const path = (f) => new URL(`../src/lib/${f}`, import.meta.url)
 
 // ——— load modules with import interception ———
 const modules = {}
-for (const f of ['time.js', 'settings.js', 'stats.js', 'escpos.js', 'parse.js']) {
+for (const f of ['time.js', 'settings.js', 'stats.js', 'escpos.js', 'parse.js', 'a4print.js']) {
   modules[f] = await import(path(f))
 }
 const { timeToMins, minsToDisplay, formatAttendance, formatDate, parseLocalDate } = modules['time.js']
@@ -14,6 +14,7 @@ const { DEFAULT_SETTINGS } = modules['settings.js']
 const { calcStats } = modules['stats.js']
 const { buildEscPos, buildPreviewText, buildRekapEscPos, buildRekapText, buildSeparator } = modules['escpos.js']
 const { parsePaste, detectFormat, tsvTo2D, parseBlocks, parseRaw } = modules['parse.js']
+const { buildA4SlipHtml, buildA4DocHtml } = modules['a4print.js']
 
 let pass = 0, fail = 0
 const t = (name, cond, extra = '') => {
@@ -359,6 +360,47 @@ console.log('── stats.js: kompensasi (late subtracts from OT, net & signed) 
     { name: 'L', id: '', period: 'p', startDate: new Date(2026, 11, 14), days: [
       { dayNum: 14, dayOfWeek: 'Mo', date: new Date(2026, 11, 14), masuk: '07:13', pulang: '18:45', middlePunches: [], isAbsent: false },
     ] }, DEFAULT_SETTINGS).totalOT, 100)
+}
+
+console.log('── a4print.js ──')
+{
+  const mkEmp = (name, id, days) => ({ name, id, period: '14/12/2026 ~ 18/12/2026', startDate: new Date(2026, 11, 14), days })
+  const lina = mkEmp('LINA & <Co>', '12', [
+    { dayNum: 14, dayOfWeek: 'Mo', date: new Date(2026, 11, 14), masuk: '07:13', pulang: '18:45', middlePunches: [], isAbsent: false },
+    { dayNum: 15, dayOfWeek: 'Tu', date: new Date(2026, 11, 15), masuk: '07:03', pulang: '11:54', middlePunches: [], isAbsent: false },
+    { dayNum: 16, dayOfWeek: 'We', date: new Date(2026, 11, 16), masuk: '', pulang: '', middlePunches: [], isAbsent: false },
+  ])
+  const s = { ...DEFAULT_SETTINGS, companyName: 'PT Uji Cakra' }
+  const html = buildA4DocHtml([lina], s)
+
+  t('doc has DOCTYPE + lang', html.startsWith('<!DOCTYPE html><html lang="id">'))
+  t('company name rendered', html.includes('PT Uji Cakra'))
+  t('employee name HTML-escaped', html.includes('LINA &amp; &lt;Co&gt;') && !html.includes('LINA & <Co>'))
+  t('day row present (date)', html.includes('14/12'))
+  t('absent row marker', html.includes('ABSEN'))
+  t('½-day marker', html.includes('½ hari'))
+  t('totals boxes present', ['Hadir', 'Absen', 'Tot. Terlambat', 'Tot. Lembur'].every(k => html.includes(k)))
+  t('signature blocks', html.includes('Karyawan') && html.includes('HRD'))
+  t('page-break rule in CSS', html.includes('page-break-after: always'))
+  t('A4 @page rule', html.includes('size: A4 portrait'))
+
+  // multi-employee: one .slip per employee, page-break between
+  const budi = mkEmp('Budi', '13', [
+    { dayNum: 14, dayOfWeek: 'Mo', date: new Date(2026, 11, 14), masuk: '07:45', pulang: '17:40', middlePunches: [], isAbsent: false },
+  ])
+  const multi = buildA4DocHtml([lina, budi], s)
+  eq('two slips', (multi.match(/class="slip"/g) || []).length, 2)
+  t('both names present', multi.includes('LINA') && multi.includes('Budi'))
+  t('last slip has no break (no trailing blank page)', multi.includes('break-after: auto'))
+
+  // default company fallback when setting empty
+  const fallback = buildA4DocHtml([budi], DEFAULT_SETTINGS)
+  t('company fallback when unset', fallback.includes('Slip Absensi Karyawan'))
+
+  // single-slip builder is self-contained HTML
+  const one = buildA4SlipHtml(lina, calcStats(lina, s), s)
+  t('slip has meta table', one.includes('class="meta"') && one.includes('Nama'))
+  t('slip day rows counted', (one.match(/<tr/g) || []).length >= 5) // 3 meta + head + ≥1 day... header + 3 data rows
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

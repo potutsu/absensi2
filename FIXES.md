@@ -1,6 +1,16 @@
-# Perbaikan v1.1 → v1.2 → v1.3 → v1.4 → v1.5
+# Perbaikan v1.1 → v1.2 → v1.3 → v1.4 → v1.5 → v1.6
 
-Diuji dengan `node scripts/test.mjs` (v1.5: 96 assertion lulus), `npm run build`, dan uji browser end-to-end termasuk kasus nyata: LINA 14–18/12 (½ hari keluar 12:33, minus OT −6m, Hadir 3.5) dan kompensasi (masuk 07:45 telat 15m, OT kotor 40m → bersih 25m).
+Diuji dengan `node scripts/test.mjs` (v1.6: 112 assertion lulus), `npm run build`, dan uji browser end-to-end termasuk kasus nyata: LINA 14–18/12 (½ hari keluar 12:33, minus OT −6m, Hadir 3.5), kompensasi (masuk 07:45 telat 15m, OT kotor 40m → bersih 25m), dan cetak A4 (2 slip dalam satu dialog print, slip per-karyawan benar).
+
+## Perubahan v1.6 — cetak ke printer biasa (A4, non-thermal)
+
+Permintaan: cetak ke printer desktop biasa, bukan thermal Bluetooth, satu karyawan per halaman.
+
+- **Cetak A4** membuka dialog print bawaan browser (bisa pilih printer apa pun yang terpasang di komputer/HP — inkjet, laser, PDF). Tidak lewat Bluetooth sama sekali.
+- **Satu karyawan per halaman**: tiap slip karyawan punya `page-break-after`, slip terakhir tanpa break (tidak ada halaman kosong di belakang).
+- **Format slip A4**: header nama perusahaan (pengaturan baru "Nama Perusahaan (slip A4)", fallback "Slip Absensi Karyawan"), judul SLIP ABSENSI KARYAWAN, tabel hari (Tgl/Hari/Masuk/Keluar/Tlb/Lembur/Keterangan dengan baris ABSEN dan ½ hari), 4 kotak total (Hadir/Absen/Terlambat/Lembur), blok tanda tangan Karyawan & HRD dengan tanggal Indonesia.
+- **Dua tombol baru**: "📄 A4" di toolbar Karyawan (mencetak semua karyawan yang terlihat setelah filter/cari) dan "📄 Cetak A4" di halaman detail per karyawan (satu slip saja).
+- Teknis: dokumen dirender dalam `iframe` tersembunyi lalu `window.print()` di iframe — data (nama, ID, perusahaan) di-escape HTML sebelum disuntikkan.
 
 ## Perubahan v1.5 — kompensasi terlambat↔OT (net & signed)
 
